@@ -75,28 +75,28 @@
 
 
     <!-- About Start -->
-    <div class="container-xxl py-5">
-        <div class="container">
-            <div class="row g-5">
-                    <H1>list of 5 similar books with their distances from the book argument</H1>
+   <!-- About Start -->
+<div class="container-xxl py-5">
+    <div class="container">
 
-                <h1>Recommended books for {{ book.0 }}</h1>
+        <h1 class="text-primary">
+            Recommended Books for {{ book.0 }}
+        </h1>
 
-{% for i in book.1 %}
-    <h5>{{ i }}</h5>
-{% endfor %}
-
-<a href="/RecommendBook"
-   class="btn btn-primary">
-    Recommend Another Book
-</a>
-
-
-
-
-            </div>
+        <div class="mt-4">
+            {% for i in book.1 %}
+                <h4>{{ forloop.counter }}. {{ i }}</h4>
+            {% endfor %}
         </div>
+
+        <a href="/RecommendBook"
+           class="btn btn-primary mt-3">
+            Recommend Another Book
+        </a>
+
     </div>
+</div>
+<!-- About End -->
     <!-- About End -->
 
 
