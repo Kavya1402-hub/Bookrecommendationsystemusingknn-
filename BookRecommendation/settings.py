@@ -21,12 +21,16 @@ STATIC_DIR=os.path.join(BASE_DIR,'Static')
 # See https://docs.djangoproject.com/en/2.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = '%5^=gr_w9*eopv$gan(5j4-t&0+++=fxcvv36vtoiodkm^#fab'
+SECRET_KEY = os.environ.get('SECRET_KEY', 'local-development-key')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DEBUG', 'False') == 'True'
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    '.vercel.app',
+    'localhost',
+    '127.0.0.1'
+]
 
 
 # Application definition
