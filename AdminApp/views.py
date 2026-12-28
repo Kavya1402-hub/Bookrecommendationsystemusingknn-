@@ -98,13 +98,17 @@ def RecommendAction(request):
             "AdminApp/RecommendBook.html",
             {"msg": "Book not found. Check the exact title."}
         )
-
     distance, indices = model.kneighbors(
         matrix[index],
         n_neighbors=min(6, len(titles))
     )
 
-   recommendations = [[titles[i], float(d)] for i, d in zip(indices[0], distance[0]) if i != index][:5]
+    recommendations = [
+        [titles[i], float(d)]
+        for i, d in zip(indices[0], distance[0])
+        if i != index
+    ][:5]
+
     context = {
         "book": [bname, recommendations]
     }
