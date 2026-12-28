@@ -84,9 +84,9 @@
         </h1>
 
         <div class="mt-4">
-            {% for i in book.1 %}
-                <h4>{{ forloop.counter }}. {{ i }}</h4>
-            {% endfor %}
+           {% for i in book.1 %}
+    <p>{{ i.0 }} - {{ i.1 }}</p>
+{% endfor %}
         </div>
 
         <a href="/RecommendBook"
