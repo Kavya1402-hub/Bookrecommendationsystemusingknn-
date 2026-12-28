@@ -82,11 +82,8 @@
 
                 <h1>Recommended books for {{ book.0 }}</h1>
 
-{% for item in book.1 %}
-    <h3 style="color:green;">
-        {{ forloop.counter }}. {{ item.0 }}
-    </h3>
-    <p>Cosine distance: {{ item.1|floatformat:4 }}</p>
+{% for i in book.1 %}
+    <h5>{{ i }}</h5>
 {% endfor %}
 
 <a href="/RecommendBook"
