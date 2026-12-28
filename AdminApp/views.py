@@ -104,7 +104,7 @@ def RecommendAction(request):
         n_neighbors=min(6, len(titles))
     )
 
-   recommendations = [titles[i] for i in indices[0] if i != index][:5]
+   recommendations = [[titles[i], float(d)] for i, d in zip(indices[0], distance[0]) if i != index][:5]
     context = {
         "book": [bname, recommendations]
     }
