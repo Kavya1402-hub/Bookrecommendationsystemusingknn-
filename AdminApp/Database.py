@@ -1,4 +1,13 @@
+import os
 import pymysql
+
 def DBConnection():
-    con=pymysql.connect(host='localhost', user='root', password='', database='book_recommend', charset='utf8')
+    con = pymysql.connect(
+        host=os.environ.get('DB_HOST', 'localhost'),
+        user=os.environ.get('DB_USER', 'root'),
+        password=os.environ.get('DB_PASSWORD', ''),
+        database=os.environ.get('DB_NAME', 'book_recommend'),
+        port=int(os.environ.get('DB_PORT', '3306')),
+        charset='utf8mb4'
+    )
     return con
