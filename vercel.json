@@ -1,15 +1,3 @@
 {
-    "version": 2,
-    "builds": [
-        {
-            "src": "BookRecommendation/wsgi.py",
-            "use": "@vercel/python"
-        }
-    ],
-    "routes": [
-        {
-            "src": "/(.*)",
-            "dest": "BookRecommendation/wsgi.py"
-        }
-    ]
+    "$schema": "https://openapi.vercel.sh/vercel.json"
 }
