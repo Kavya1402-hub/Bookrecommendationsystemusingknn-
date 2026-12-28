@@ -51,12 +51,10 @@
             </button>
             <div class="collapse navbar-collapse" id="navbarCollapse">
                 <div class="navbar-nav ms-auto py-0">
-                    <a href="/UserHome" class="nav-item nav-link">Home</a>
+    <a href="/" class="nav-item nav-link active">Home</a>
 
-                    <a href="/RecommendBook" class="nav-item nav-link active">Recommend Book</a>
-
-                </div>
-                <a href="/" class="btn btn-primary rounded-pill py-2 px-4">Logout</a>
+    <a href="/RecommendBook" class="nav-item nav-link">Recommend Book</a>
+</div>
             </div>
         </nav>
 
@@ -82,11 +80,19 @@
             <div class="row g-5">
                     <H1>list of 5 similar books with their distances from the book argument</H1>
 
-                <h1 style="color:red">Book1:  {{book.1.0.0}}</h1>
-                <h1 style="color:red">Book2:  {{book.1.1.0}}</h1>
-                <h1 style="color:red">Book3:  {{book.1.2.0}}</h1>
-                <h1 style="color:red">Book4:  {{book.1.3.0}}</h1>
-                <h1 style="color:red">Book5:   {{book.1.4.0}}</h1>
+                <h1>Recommended books for {{ book.0 }}</h1>
+
+{% for item in book.1 %}
+    <h3 style="color:green;">
+        {{ forloop.counter }}. {{ item.0 }}
+    </h3>
+    <p>Cosine distance: {{ item.1|floatformat:4 }}</p>
+{% endfor %}
+
+<a href="/RecommendBook"
+   class="btn btn-primary">
+    Recommend Another Book
+</a>
 
 
 
