@@ -1,169 +1,121 @@
 from django.shortcuts import render
+from django.conf import settings
+from functools import lru_cache
+from pathlib import Path
+
 import pandas as pd
 from scipy.sparse import csr_matrix
 from sklearn.neighbors import NearestNeighbors
-from AdminApp.Database import DBConnection
-# Create your views here.
-def index(request):
-    return render(request,'AdminApp/index.html')
-def loginaction(request):
-    uname=request.POST['username']
-    passw=request.POST['password']
-    if uname == 'Admin' and passw == 'Admin':
-        return render(request,'AdminApp/AdminHome.html')
-    else:
-        context={'msg':'Admin Login Failed..!!'}
-        return render(request,'AdminApp/index.html')
-
-def AdminHome(request):
-    return render(request,'AdminApp/AdminHome.html')
 
 
-    global df_books,df_ratings
-def UploadDataset(request):
-    global df_books,df_ratings
+@lru_cache(maxsize=1)
+def build_model():
+    dataset_dir = Path(settings.BASE_DIR) / "dataset"
 
-    df_books = pd.read_csv("dataset/Books.csv",
-                           usecols=['ISBN', 'Book_Title', 'Book_Author'],
-                           dtype={'ISBN': 'str', 'Book_Title': 'str', 'Book_Author': 'str'})
-    df_ratings = pd.read_csv("dataset/Ratings.csv",
-                           dtype={'User-ID': 'int32', 'ISBN': 'str', 'BookRating': 'float32'})
+    books = pd.read_csv(
+        dataset_dir / "Books.csv",
+        usecols=["ISBN", "Book_Title", "Book_Author"],
+        dtype=str
+    ).dropna()
 
-    context={'msg':'Books and Rating Two Dataset Successfully Loaded..!!'}
-    return render(request,'AdminApp/AdminHome.html', context)
+    ratings = pd.read_csv(
+        dataset_dir / "Ratings.csv",
+        usecols=["User-ID", "ISBN", "Book_Rating"],
+        dtype={
+            "User-ID": "int32",
+            "ISBN": "str",
+            "Book_Rating": "float32"
+        }
+    ).dropna()
 
+    # Filter users and books
+    user_counts = ratings["User-ID"].value_counts()
+    book_counts = ratings["ISBN"].value_counts()
 
-global df_ratings,df_ratings_rm,df,df_books
-
-def Preprocess(request):
-
-    global df_ratings,df_ratings_rm,df,df_books,df
-
-    df_books.dropna(inplace=True)
-    ratings=df_ratings['User-ID'].value_counts()
-    ratings.sort_values(ascending=False).head()
-    df_ratings['User-ID'].isin(ratings[ratings<200].index).sum()
-    df_ratings_rm = df_ratings[
-        ~df_ratings['User-ID'].isin(ratings[ratings < 200].index)]
-    ratings = df_ratings['ISBN'].value_counts() # we have to use the original df_ratings to pass the challenge
-    ratings.sort_values(ascending=False).head()
-    df_books['ISBN'].isin(ratings[ratings < 100].index).sum()
-    df_ratings_rm = df_ratings_rm[
-        ~df_ratings_rm['ISBN'].isin(ratings[ratings < 100].index)
+    ratings = ratings[
+        ratings["User-ID"].isin(
+            user_counts[user_counts >= 200].index
+        )
+        & ratings["ISBN"].isin(
+            book_counts[book_counts >= 100].index
+        )
     ]
-    # These should exist
-    books = ["Where the Heart Is (Oprah's Book Club (Paperback))",
-        "I'll Be Seeing You",
-        "The Weight of Water",
-        "The Surgeon",
-        "I Know This Much Is True"]
 
-    for book in books:
-        print(df_ratings_rm.ISBN.isin(df_books[df_books.Book_Title == book].ISBN).sum())
-    df = df_ratings_rm.pivot_table(index=['User-ID'],columns=['ISBN'],values='Book_Rating').fillna(0).T
-    df.head()
-    df.index = df.join(df_books.set_index('ISBN'))['Book_Title']
-    df = df.sort_index()
-    df.loc["The Queen of the Damned (Vampire Chronicles (Paperback))"][:5]
+    # Match ratings with available books
+    ratings = ratings[
+        ratings["ISBN"].isin(books["ISBN"])
+    ]
 
-    context={'msg':'Dataset Successfully Processed...!!'}
-    return render(request, 'AdminApp/AdminHome.html', context)
+    # Create a memory-efficient sparse matrix
+    book_codes, isbn_list = pd.factorize(ratings["ISBN"])
+    user_codes, user_list = pd.factorize(ratings["User-ID"])
 
-global model,df
-def BuildKNN(request):
-    global model,df
-    model = NearestNeighbors(metric='cosine')
-    model.fit(df.values)
-    df.iloc[0].shape
-    context={'msg':'KNN Model Successfully Built...!!'}
-    return render(request, 'AdminApp/AdminHome.html', context)
+    matrix = csr_matrix(
+        (
+            ratings["Book_Rating"].values,
+            (book_codes, user_codes)
+        ),
+        shape=(len(isbn_list), len(user_list))
+    )
+
+    title_map = books.drop_duplicates("ISBN").set_index(
+        "ISBN"
+    )["Book_Title"]
+
+    titles = [title_map.loc[isbn] for isbn in isbn_list]
+
+    model = NearestNeighbors(
+        metric="cosine",
+        algorithm="brute"
+    )
+    model.fit(matrix)
+
+    return model, matrix, titles
+
 
 def RecommendBook(request):
-    return render(request, 'AdminApp/RecommendBook.html')
+    return render(request, "AdminApp/RecommendBook.html")
 
-def get_recommends(title = ""):
-  try:
-    book = df.loc[title]
-  except KeyError as e:
-    print('The given book', e, 'does not exist')
-    return
-
-  distance, indice = model.kneighbors([book.values], n_neighbors=5)
-
-  recommended_books = pd.DataFrame({
-      'title'   : df.iloc[indice[0]].index.values,
-      'distance': distance[0]
-    }) \
-    .sort_values(by='distance', ascending=False) \
-    .head(5).values
-
-  return [title, recommended_books]
 
 def RecommendAction(request):
-    global df
-    bname=request.POST['bname']
-    df.iloc[0].shape
-    title = 'The Queen of the Damned (Vampire Chronicles (Paperback))'
-    distance, indice = model.kneighbors([df.loc[title].values], n_neighbors=6)
-    df.iloc[indice[0]].index.values
-    pd.DataFrame({
-        'title'   : df.iloc[indice[0]].index.values,
-        'distance': distance[0]
-    }) \
-        .sort_values(by='distance', ascending=False)
-    rec=get_recommends(bname)
-    context={'book':rec}
-    return render(request,'AdminApp/Recommended.html', context)
+    if request.method != "POST":
+        return RecommendBook(request)
 
+    bname = request.POST.get("bname", "").strip()
 
-def userlogin(request):
-    return render(request,'AdminApp/Login.html')
+    model, matrix, titles = build_model()
 
+    title_lookup = {
+        title.strip().casefold(): i
+        for i, title in enumerate(titles)
+    }
 
-def register(request):
-    return render(request,'AdminApp/Register.html')
+    index = title_lookup.get(bname.casefold())
 
-def regaction(request):
-    name=request.POST['name']
-    email=request.POST['email']
-    mobile=request.POST['mobile']
-    address=request.POST['address']
-    username=request.POST['username']
-    password=request.POST['password']
+    if index is None:
+        return render(
+            request,
+            "AdminApp/RecommendBook.html",
+            {"msg": "Book not found. Check the exact title."}
+        )
 
-    con=DBConnection()
-    cur=con.cursor()
-    cur.execute("select * from user where email='"+email+"'")
-    data = cur.fetchone()
-    if data is not None:
-        context={'msg':'User Email Already Exist...!!!'}
-        return render(request,'UserApp/Register.html',context)
-    else:
-        cur.execute("insert into user values(null,'"+name+"','"+email+"','"+mobile+"','"+address+"','"+username+"','"+password+"')")
-        con.commit()
-        context={'msg':'Registration Successful...!!!'}
-        return render(request,'AdminApp/Register.html',context)
+    distance, indices = model.kneighbors(
+        matrix[index],
+        n_neighbors=min(6, len(titles))
+    )
 
-def uloginaction(request):
-    user=request.POST['username']
-    passw=request.POST['password']
-    con=DBConnection()
-    cur = con.cursor()
-    cur.execute("select * from user where username='"+user+"' and password='"+passw+"'")
-    data = cur.fetchone()
+    recommendations = [
+        [titles[i], float(d)]
+        for i, d in zip(indices[0], distance[0])
+        if i != index
+    ][:5]
 
-    global d
-    if data is not None:
-        uid=str(data[0])
-        print("uid: "+uid)
-        request.session['userid'] = uid
-        request.session['email'] = data[2]
-        return render(request,'AdminApp/UserHome.html')
-    else:
-        context={'msg':'Login Failed...!!!'}
-        return render(request,'AdminApp/Login.html',context)
+    context = {
+        "book": [bname, recommendations]
+    }
 
-def UserHome(request):
-    return render(request,'AdminApp/UserHome.html')
-
-
+    return render(
+        request,
+        "AdminApp/Recommended.html",
+        context
+    )
